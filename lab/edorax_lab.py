@@ -141,33 +141,30 @@ def session_token():
 
 
 def connect():
+    """Link this Codespace to your Edorax account. The token it gets can only tick steps of this one lab."""
     verifier = base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=").decode()
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     url = f"{CONFIG['web'].rstrip('/')}/labs/codespaces/connect?challenge={challenge}&lab={LAB['slug']}"
     print("1. Open this link in the browser where you are signed in to Edorax:\n")
     print(f"   {url}\n")
     print("2. Press Connect there, copy the code it shows, and paste it here.")
-    print("   The code works for one minute.\n")
+    print("   The code works for two minutes and only once.\n")
     code = input("Code: ").strip()
     try:
-        answer = api("POST", "/api/v1/auth/desktop/exchange", {"code": code, "verifier": verifier})
+        answer = api("POST", "/api/v1/shell-labs/codespaces/exchange", {"code": code, "verifier": verifier})
     except RuntimeError as error:
         raise SystemExit(f"Edorax did not accept the code ({error}). Run lab connect again for a new link.")
-    token = answer["data"]["session"]["token"]
+    data = answer["data"]
     HOME.mkdir(parents=True, exist_ok=True)
-    TOKEN.write_text(json.dumps({"token": token, "expiresAt": answer["data"]["session"]["expiresAt"]}))
+    TOKEN.write_text(json.dumps({"token": data["token"], "expiresAt": data["expiresAt"]}))
     TOKEN.chmod(0o600)
     print("\nConnected. Your Edorax lab page now ticks each step the moment it passes here.")
+    print("The connection lasts 12 hours. Run lab connect again after that.")
 
 
 def report(token, passed):
-    """Adds the passed steps to the learner's saved progress (quiz steps answered on the page stay)."""
-    slug = LAB["slug"]
-    current = api("GET", "/api/v1/shell-labs/progress", token=token)["data"]["progress"].get(slug, [])
-    merged = list(dict.fromkeys([*current, *passed]))
-    if merged != current:
-        api("PUT", f"/api/v1/shell-labs/progress/{slug}", {"steps": merged}, token=token)
-    return merged
+    """Tells Edorax which steps pass. Edorax only ever adds steps, never takes one away."""
+    return api("POST", "/api/v1/shell-labs/codespaces/report", {"steps": passed}, token=token)["data"]["steps"]
 
 
 def watch(interval=5):
