@@ -230,7 +230,11 @@ def submit():
             git("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
         tree = git("write-tree", env=env)
         commit = git("commit-tree", tree, "-p", "HEAD", "-m", f"Submit {LAB['slug']}", env=env)
-        git("push", "-f", "origin", f"{commit}:refs/heads/submission")
+        # Codespace terminals have GITHUB_TOKEN for this repository; use it when git has no login of its own.
+        helper = ["-c", "credential.helper=", "-c", 'credential.helper=!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f'] if os.environ.get("GITHUB_TOKEN") else []
+        run = subprocess.run(["git", "-C", str(REPO), *helper, "push", "-f", "origin", f"{commit}:refs/heads/submission"], capture_output=True)
+        if run.returncode:
+            raise SystemExit("Could not send your work to GitHub: " + run.stderr.decode()[-300:])
     remote = git("remote", "get-url", "origin").removesuffix(".git")
     print(f"Submitted. GitHub Actions is grading it now: {remote}/actions")
     print("Your Edorax lab page shows the grade when it is done.")
