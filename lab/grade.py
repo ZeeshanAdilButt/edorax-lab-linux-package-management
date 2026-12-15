@@ -5,6 +5,10 @@ It starts a fresh lab machine from lab/lab.yaml with the same code Edorax uses t
 (lab/verify_shell_lab.py), replays the learner's changes (submission/changes.tar.gz and
 submission/deleted.txt, made by "lab submit"), then runs every step's checks. The job fails
 unless every step passes, and the summary lists each step.
+
+The machine is NOT set up again: the change list is everything that differs from the lab's image,
+which already includes what the lab's setup did, and a file the learner put back to how the image
+had it is simply not in the list. Running setup again would undo that.
 """
 import os, subprocess, sys
 from pathlib import Path
@@ -34,7 +38,7 @@ def main():
     if not changes.exists():
         summary(["## No submission", "Run `lab submit` in your Codespace."])
         return 1
-    box = vsl.start(LAB)
+    box = vsl.Box(LAB)  # the lab's image, with no setup: see the note above
     try:
         name = box.containers[box.lead]
         for path in filter(None, (SUBMISSION / "deleted.txt").read_text().splitlines()):
