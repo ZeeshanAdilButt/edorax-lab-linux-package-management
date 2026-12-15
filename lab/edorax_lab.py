@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The lab helper inside your Codespace.
 
-  lab up        start the lab machine (the Codespace does this for you when it starts)
+  lab up        start the lab machine (the Codespace does this for you; "lab ensure" starts it in the background)
   lab shell     open a root shell on the lab machine
   lab check     check every step now and say what is still missing
   lab connect   link this Codespace to your Edorax account, once
@@ -13,7 +13,7 @@ the same rules Edorax uses everywhere (scripts in lab/verify_shell_lab.py): no n
 you work, the lab's own hostname, and the same checks. While this Codespace runs, "lab watch"
 (started for you) checks the steps every few seconds and ticks them on your Edorax lab page.
 """
-import base64, hashlib, json, os, secrets, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import base64, fcntl, hashlib, json, os, secrets, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from pathlib import Path
 
 import yaml
@@ -236,6 +236,32 @@ def submit():
     print("Your Edorax lab page shows the grade when it is done.")
 
 
+def boot():
+    """Start the machine, then keep reporting. One copy only: a second one finds the lock taken and leaves."""
+    HOME.mkdir(parents=True, exist_ok=True)
+    lock = open(HOME / "boot.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return
+    up()
+    watch()
+
+
+def ensure():
+    """Make sure the machine and the reporter are running, without waiting for them."""
+    HOME.mkdir(parents=True, exist_ok=True)
+    probe = open(HOME / "boot.lock", "w")
+    try:
+        fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return  # already running
+    fcntl.flock(probe, fcntl.LOCK_UN)
+    log = open(WATCH_LOG, "a")
+    subprocess.Popen([sys.executable, "-u", str(HERE / "edorax_lab.py"), "boot"], stdout=log, stderr=log,
+                     stdin=subprocess.DEVNULL, start_new_session=True, cwd=str(REPO))
+
+
 def status():
     box = load_box()
     print("Lab machine:", f"{LAB['machine']['name']} running" if box else "not running (run: lab up)")
@@ -243,7 +269,7 @@ def status():
     print("Reporter:", WATCH_LOG if WATCH_LOG.exists() else "not started")
 
 
-COMMANDS = {"up": up, "shell": shell, "check": check, "connect": connect, "watch": watch, "submit": submit, "status": status}
+COMMANDS = {"boot": boot, "ensure": ensure, "up": up, "shell": shell, "check": check, "connect": connect, "watch": watch, "submit": submit, "status": status}
 
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else "status"

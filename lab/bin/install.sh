@@ -9,6 +9,7 @@ cat >> ~/.bashrc <<'BANNER'
 
 if [ -z "$EDORAX_LAB_BANNER" ]; then
   export EDORAX_LAB_BANNER=1
+  lab ensure >/dev/null 2>&1
   echo ""
   echo "  Edorax lab: $(lab status 2>/dev/null | head -1)"
   echo "  lab shell     open the lab machine as root (type exit to come back)"
