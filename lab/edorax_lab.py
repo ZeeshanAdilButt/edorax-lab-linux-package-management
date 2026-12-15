@@ -29,7 +29,9 @@ HOME = Path.home() / ".edorax-lab"
 STATE = HOME / "machine.json"
 TOKEN = HOME / "session.json"
 WATCH_LOG = Path("/tmp/edorax-lab-watch.log")
-SKIP_ON_SUBMIT = ("/proc", "/sys", "/dev", "/tmp", "/run", "/var/cache/apt", "/var/lib/apt/lists", "/root/.cache")
+# Not part of your work: Docker's own files, caches, and the lab's own seed data that Edorax rebuilds.
+SKIP_ON_SUBMIT = ("/proc", "/sys", "/dev", "/tmp", "/run", "/var/cache/apt", "/var/lib/apt/lists", "/root/.cache",
+                  "/usr/sbin/docker-init", "/etc/hosts", "/etc/hostname", "/etc/resolv.conf", "/.dockerenv")
 
 
 def machine_steps():
