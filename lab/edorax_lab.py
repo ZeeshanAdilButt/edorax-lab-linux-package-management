@@ -167,19 +167,25 @@ def report(token, passed):
     return api("POST", "/api/v1/shell-labs/codespaces/report", {"steps": passed}, token=token)["data"]["steps"]
 
 
-def watch(interval=5):
-    """Runs in the background while the Codespace is up."""
-    last = None
+def watch(interval=5, heartbeat=60):
+    """Runs in the background while the Codespace is up.
+
+    It reports when the passed steps change, and again every minute even when they do not. Edorax only ever
+    adds steps, so repeating a report is harmless, and it heals a step that was lost to a save made at the
+    same moment from the lab page.
+    """
+    last, sent_at = None, 0.0
     while True:
         try:
             box = load_box()
             token = session_token()
             if box and token:
                 passed = [item["id"] for item in results(box, mistakes=False) if item["passed"]]
-                if passed != last:
+                if passed and (passed != last or time.time() - sent_at >= heartbeat):
                     report(token, passed)
-                    last = passed
-                    print(time.strftime("%H:%M:%S"), "reported", passed, flush=True)
+                    if passed != last:
+                        print(time.strftime("%H:%M:%S"), "reported", passed, flush=True)
+                    last, sent_at = passed, time.time()
         except Exception as error:  # keep watching: a network blip must not end the reporter
             print(time.strftime("%H:%M:%S"), "error:", error, flush=True)
         time.sleep(interval)
